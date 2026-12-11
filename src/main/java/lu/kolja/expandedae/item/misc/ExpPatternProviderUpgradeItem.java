@@ -10,6 +10,7 @@ import lu.kolja.expandedae.definition.ExpItems;
 import lu.kolja.expandedae.item.abstracts.UpgradeItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -85,6 +86,7 @@ public class ExpPatternProviderUpgradeItem extends UpgradeItem {
                     part.writeToNBT(contents, world.registryAccess());
                     var p = cable.replacePart(partItem, side, context.getPlayer(), null);
                     if (p != null) {
+                        stripGridNodeData(contents);
                         p.readFromNBT(contents, world.registryAccess());
                     }
                 } else {
@@ -95,5 +97,21 @@ public class ExpPatternProviderUpgradeItem extends UpgradeItem {
             }
         }
         return InteractionResult.PASS;
+    }
+
+    private static void stripGridNodeData(CompoundTag contents) {
+        if (!contents.contains("gn", Tag.TAG_COMPOUND)) {
+            return;
+        }
+        // AE2 resets and destroys the part's GridNode if saved service data (e.g. "e") differs from null,
+        // breaking the internal CableBus connection created by replacePart(). Keep only owner id ("p").
+        var gn = contents.getCompound("gn");
+        if (gn.contains("p", Tag.TAG_INT)) {
+            var preserved = new CompoundTag();
+            preserved.putInt("p", gn.getInt("p"));
+            contents.put("gn", preserved);
+        } else {
+            contents.remove("gn");
+        }
     }
 }
